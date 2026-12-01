@@ -9,6 +9,7 @@ export type IsoDateTime = string; // ISO-8601 UTC/offset
 
 export type EmployeeAccountStatus = "ACTIVE" | "BLOCKED" | "ARCHIVED";
 export type EmployeeAssignmentEffectiveStatus =
+  | "PENDING_EXTENSION"
   | "ACTIVE"
   | "FUTURE"
   | "EXPIRED"
@@ -16,6 +17,7 @@ export type EmployeeAssignmentEffectiveStatus =
   | "ARCHIVED";
 
 export type EmployeeValidityKind =
+  | "PENDING_EXTENSION"
   | "INDETERMINATE"
   | "UNTIL_DATE"
   | "NO_ACTIVE_ASSIGNMENT";
@@ -199,6 +201,8 @@ export interface EmployeeAccessStatusResponse {
 // ==========================================
 
 export interface EmployeeAssignmentView {
+  contractType?: string | null;
+  validityPending?: boolean;
   id: Uuid;
   title: string;
   startsOn: IsoDate | null;
