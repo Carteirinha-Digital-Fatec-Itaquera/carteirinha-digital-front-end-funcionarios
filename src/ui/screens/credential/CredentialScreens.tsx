@@ -28,16 +28,22 @@ const reasonLabels: Partial<Record<EmployeeCredentialReasonCode, string>> = {
   PHOTO_REJECTED: "Foto reprovada.",
   PHOTO_MISSING: "Foto aprovada indisponível.",
 };
-const reason = (code: EmployeeCredentialReasonCode | null) =>
-  (code && reasonLabels[code]) || "Carteirinha indisponível para validação.";
+const reason = (code: EmployeeCredentialReasonCode | null, kind?: string) =>
+  kind === "PENDING_EXTENSION"
+    ? "Validade pendente de prorrogação. Aguarde a regularização pela Secretaria."
+    : (code && reasonLabels[code]) ||
+      "Carteirinha indisponível para validação.";
 const civilDate = (date: string) => date.split("-").reverse().join("/");
 const validity = (kind: string, until: string | null) =>
   until
     ? civilDate(until)
-    : kind === "INDETERMINATE"
-      ? "Indeterminada"
-      : "Indisponível";
+    : kind === "PENDING_EXTENSION"
+      ? "Pendente prorrogação"
+      : kind === "INDETERMINATE"
+        ? "Indeterminada"
+        : "Indisponível";
 const assignmentStatus = {
+  PENDING_EXTENSION: "Pendente prorrogação",
   ACTIVE: "Ativa",
   FUTURE: "Futura",
   EXPIRED: "Vencida",
@@ -203,7 +209,7 @@ export function CardScreen() {
         </div>
         {!card.credential.valid && (
           <p role="status" className={styles.availability}>
-            {reason(card.credential.reasonCode)}
+            {reason(card.credential.reasonCode, card.credential.validityKind)}
           </p>
         )}
         {profile.data && (
@@ -273,7 +279,10 @@ export function QrScreen() {
                         <AlertCircle size={30} />
                         {card.credential.valid
                           ? "Endereço de validação indisponível."
-                          : reason(card.credential.reasonCode)}
+                          : reason(
+                              card.credential.reasonCode,
+                              card.credential.validityKind,
+                            )}
                       </div>
                     )}
                   </div>

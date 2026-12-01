@@ -7,6 +7,7 @@ import styles from "./style.module.css";
 
 const date = (value: string) => value.split("-").reverse().join("/");
 const assignmentStatus = {
+  PENDING_EXTENSION: "Pendente prorrogação",
   ACTIVE: "Vigente",
   FUTURE: "Futura",
   EXPIRED: "Vencida",
@@ -66,6 +67,7 @@ export default function EmployeeProfile() {
                 <dd>
                   {
                     {
+                      PENDING_EXTENSION: "Pendente prorrogação",
                       ACTIVE: "Ativa",
                       BLOCKED: "Bloqueada",
                       ARCHIVED: "Arquivada",
