@@ -1,12 +1,15 @@
+import StudentPhoto from "../../components/studentPhoto/StudentPhoto";
 import { getProfile } from "../../../api/employee";
-import { useResource } from "../../../hooks";
+import { useResource, usePhotoUrl } from "../../../hooks";
 import { Link } from "react-router-dom";
 import PageLayout from "../../components/page/PageLayout";
 import { Status } from "../Status";
 import styles from "./style.module.css";
 
-const date = (value: string) => value.split("-").reverse().join("/");
+const date = (value: string | null | undefined) =>
+  value ? value.split("-").reverse().join("/") : "Não informada";
 const assignmentStatus = {
+  REVIEW_REQUIRED: "Regularização contratual pendente",
   PENDING_EXTENSION: "Pendente prorrogação",
   ACTIVE: "Vigente",
   FUTURE: "Futura",
@@ -18,6 +21,11 @@ const assignmentStatus = {
 export default function EmployeeProfile() {
   const result = useResource(getProfile);
   const profile = result.data;
+  const photoSrc = usePhotoUrl(
+    profile?.photo.approvedPhotoId
+      ? `/funcionarios/me/fotos/${profile.photo.approvedPhotoId}/conteudo`
+      : null,
+  );
   return (
     <PageLayout
       title="Meu Perfil"
@@ -29,7 +37,10 @@ export default function EmployeeProfile() {
       {profile && (
         <div className={styles.layout}>
           <div className={styles.intro}>
-            <div>
+            <div className={styles.avatar}>
+              <StudentPhoto key={profile.accountId} src={photoSrc} />
+            </div>
+            <div className={styles.identity}>
               <h2>{profile.displayName}</h2>
               <p>Seu cadastro no Portal de Funcionários</p>
             </div>

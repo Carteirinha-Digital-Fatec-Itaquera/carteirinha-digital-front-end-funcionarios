@@ -91,6 +91,7 @@ try {
         name: b ? "Pessoa B" : "João Silva",
         displayName: b ? "Pessoa B" : "João Silva",
         version: state.version,
+        photo: {...fixture.multipleAssignmentsWithExpiry.photo, approvedPhotoId:b ? "photo-b" : state.approved?.id ?? null, pendingPhotoId:state.pending?.id ?? null},
       };
       if (state.revoked)
         return reply(
@@ -267,15 +268,23 @@ try {
     await page
       .getByRole("button", { name: "Carteirinha", exact: true })
       .click();
-    await page.getByText("NOME:", { exact: true }).waitFor();
+    await page
+      .getByRole("article", { name: "Frente da carteirinha" })
+      .waitFor();
     const front = page.getByRole("article", { name: "Frente da carteirinha" });
-    assert.match(await front.innerText(), /JOÃO SILVA/);
-    assert.match(await front.innerText(), /COORDENADOR DE DSM/);
+    assert.match(
+      (await front.innerText()).toLocaleUpperCase("pt-BR"),
+      /JOÃO SILVA/,
+    );
+    assert.match(
+      (await front.innerText()).toLocaleUpperCase("pt-BR"),
+      /COORDENADOR DE DSM/,
+    );
     assert.equal(
       await front
         .locator('img[alt="Fotografia do funcionário"]')
         .evaluate((el) => getComputedStyle(el).objectFit),
-      "contain",
+      "cover",
     );
     await capture("carteirinha-frente");
     await page

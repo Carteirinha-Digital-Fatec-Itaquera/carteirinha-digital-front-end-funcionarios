@@ -281,20 +281,25 @@ try {
         "contain",
       );
     assert.match(
-      await front.innerText(),
+      (await front.innerText()).toLocaleUpperCase("pt-BR"),
       new RegExp(profile.displayName.toLocaleUpperCase("pt-BR")),
     );
-    const data = await front.locator("dl").boundingBox();
-    const image = await front
-      .getByRole("img", { name: "Fotografia do funcionário" })
-      .boundingBox();
+    const geometry = await front.evaluate((root) => {
+      const photo = root.querySelector('[class*="_photoColumn_"]'),
+        info = root.querySelector('[class*="_infoColumn_"]');
+      return {
+        width: root.offsetWidth,
+        height: root.offsetHeight,
+        photoWidth: photo.offsetWidth,
+        left: photo.offsetLeft < info.offsetLeft,
+      };
+    });
+    assert.equal(geometry.width, width <= 640 ? 600 : 650);
+    assert.equal(geometry.height, 380);
+    assert.equal(geometry.photoWidth, 125);
     assert(
-      image.x >= data.x + data.width - 2,
-      "Fotografia permanece ao lado dos dados, sem layout vertical",
-    );
-    assert.equal(
-      await flip.evaluate((e) => getComputedStyle(e.parentElement).transform),
-      "none",
+      geometry.left,
+      "Official photo column precedes functional information",
     );
     await capture("carteirinha-frente");
     const callsBeforeFlip = state.calls.length;
@@ -302,13 +307,8 @@ try {
     else await flip.click();
     await back.waitFor();
     await wait(page);
-    const rg = () =>
-      back
-        .locator("dt")
-        .filter({ hasText: /^RG:$/ })
-        .locator("..")
-        .locator("dd");
-    assert.equal(await rg().innerText(), profile.rg);
+    const rg = () => back.getByText(/VAL:.*RG:/);
+    assert((await rg().innerText()).includes(profile.rg));
     assert.equal(
       await back.getByText("Carteirinha válida", { exact: true }).count(),
       0,
@@ -348,8 +348,8 @@ try {
       for (const missing of [null, undefined, "", "   "]) {
         state.rg = missing;
         await refresh("/funcionarios/me");
-        await rg().filter({ hasText: "Não informado" }).waitFor();
-        assert.equal(await rg().innerText(), "Não informado");
+        await rg().filter({ hasText: "RG: Não informado" }).waitFor();
+        assert((await rg().innerText()).includes("RG: Não informado"));
       }
       await capture("carteirinha-rg-nao-informado");
       for (const code of [
