@@ -168,6 +168,7 @@ async function installMock(context) {
     if (path === "/funcionarios/me")
       return reply({
         ...profile,
+        photo: {...profile.photo,approvedPhotoId:activePhoto?.id??null,pendingPhotoId:state.pending?.id??null},
         credential: {
           ...profile.credential,
           reasonCode: state.rejected ? "PHOTO_REJECTED" : null,
@@ -180,6 +181,7 @@ async function installMock(context) {
         activeAssignments: profile.assignments,
         credential: { ...profile.credential, valid: true },
         verificationUrl: base + "/funcionarios/verificar/qr-teste",
+        approvedPhotoId: activePhoto?.id ?? null,
         approvedPhotoUrl: activePhoto?.contentUrl ?? null,
       });
     if (path === photoPath && method === "GET") {
