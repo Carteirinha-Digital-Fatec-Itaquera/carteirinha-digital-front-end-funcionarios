@@ -1,6 +1,6 @@
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { AlertCircle, ArrowLeft, IdCard, QrCode } from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowRight, QrCode } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { getCard, getProfile, verifyCard } from "../../../api/employee";
 import type { EmployeeCredentialReasonCode } from "../../../domains/employee";
@@ -33,7 +33,8 @@ const reason = (code: EmployeeCredentialReasonCode | null, kind?: string) =>
     ? "Validade pendente de prorrogação. Aguarde a regularização pela Secretaria."
     : (code && reasonLabels[code]) ||
       "Carteirinha indisponível para validação.";
-const civilDate = (date: string) => date.split("-").reverse().join("/");
+const civilDate = (date: string | null | undefined) =>
+  date ? date.split("-").reverse().join("/") : "Não informada";
 const validity = (kind: string, until: string | null) =>
   until
     ? civilDate(until)
@@ -43,6 +44,7 @@ const validity = (kind: string, until: string | null) =>
         ? "Indeterminada"
         : "Indisponível";
 const assignmentStatus = {
+  REVIEW_REQUIRED: "Regularização contratual pendente",
   PENDING_EXTENSION: "Pendente prorrogação",
   ACTIVE: "Ativa",
   FUTURE: "Futura",
@@ -64,10 +66,28 @@ const verificationUrl = (raw: string) => {
   }
 };
 
+function BarcodeDecoration() {
+  return (
+    <div className={styles.barcodeContainer} aria-hidden="true">
+      {Array.from({ length: 60 }, (_, i) => (
+        <div
+          key={i}
+          className={styles.barcodeLine}
+          style={{
+            width: i % 4 === 0 ? "3px" : "1px",
+            marginRight: "1px",
+            opacity: i % 7 === 0 ? 0.5 : 1,
+          }}
+        />
+      ))}
+    </div>
+  );
+}
 export function CardScreen() {
-  const navigate = useNavigate();
-  const result = useResource(getCard);
-  const profile = useResource(getProfile);
+  const navigate = useNavigate(),
+    result = useResource(getCard),
+    profile = useResource(getProfile);
+  const [back, setBack] = useState(false);
   const card = result.data;
   const photoSrc = usePhotoUrl(card?.approvedPhotoUrl);
   if (!card)
@@ -77,135 +97,191 @@ export function CardScreen() {
       </PageLayout>
     );
   const validationUrl = !result.error && verificationUrl(card.verificationUrl);
+  const roles =
+    card.activeAssignments.map((a) => a.title).join(" · ") ||
+    "Nenhuma função vigente";
   return (
     <main className={styles.container}>
-      <header className={styles.header}>
-        <button aria-label="Voltar ao menu" onClick={() => navigate("/")}>
-          <ArrowLeft aria-hidden="true" />
-        </button>
-        <h1>
-          <IdCard aria-hidden="true" /> Carteirinha funcional
-        </h1>
-      </header>
-      <div className={styles.content}>
+      <div className={styles.appWrapper}>
+        <header className={styles.header}>
+          <button
+            aria-label="Voltar ao menu"
+            className={styles.backButton}
+            onClick={() => navigate("/")}
+          >
+            <ArrowLeft size={24} color="white" strokeWidth={3} />
+          </button>
+          <img
+            src="/iconCarteirinha.png"
+            alt="Carteirinha"
+            style={{ width: 30 }}
+          />
+          <h1 className={styles.headerTitle}>Carteirinha</h1>
+          <div style={{ width: 44 }} />
+        </header>
         <InternetWatcher />
         <Status {...result} />
         <div className={styles.cardStage}>
           <CardFlip
+            frontLabel="Frente da carteirinha"
+            backLabel="Verso da carteirinha"
+            hideHint
+            onSideChange={setBack}
+            viewportClassName={styles.cardViewport}
+            innerClassName={styles.cardInner}
+            frontClassName={styles.cardFace + " " + styles.faceFront}
+            backClassName={styles.cardFace + " " + styles.faceBack}
             front={
-              <article
-                className={styles.card}
-                aria-label="Frente da carteirinha"
-              >
-                <div className={styles.institutionalHeader}>
-                  <img src={logoFatecPreto} alt="Fatec Itaquera" />
-                  <img src={logoCps} alt="Centro Paula Souza" />
+              <>
+                <div className={styles.frontBlock1}>
+                  <img
+                    src={logoFatecPreto}
+                    className={styles.fatecLogoFront}
+                    alt="Fatec"
+                  />
                 </div>
-                <div className={styles.frontBody}>
-                  <dl className={styles.frontData}>
-                    <div>
-                      <dt>NOME:</dt>
-                      <dd className={styles.name}>
-                        {card.displayName.toLocaleUpperCase("pt-BR")}
-                      </dd>
+                <div className={styles.frontBlock2}>
+                  <div className={styles.photoColumn}>
+                    <div className={styles.photoFrame}>
+                      <img
+                        src={photoSrc || perfilDefault}
+                        alt="Fotografia do funcionário"
+                        onError={(e) => {
+                          if (!e.currentTarget.src.endsWith(perfilDefault))
+                            e.currentTarget.src = perfilDefault;
+                        }}
+                      />
                     </div>
-                    <div>
-                      <dt>UNIDADE:</dt>
-                      <dd>{card.institutionName.toLocaleUpperCase("pt-BR")}</dd>
-                    </div>
-                    <div>
-                      <dt>FUNÇÃO:</dt>
-                      <dd>
-                        {card.activeAssignments.length ? (
-                          <ul className={styles.functions}>
-                            {card.activeAssignments.map((item) => (
-                              <li key={item.id}>
-                                {item.title.toLocaleUpperCase("pt-BR")}
-                              </li>
-                            ))}
-                          </ul>
-                        ) : (
-                          "NENHUMA FUNÇÃO VIGENTE"
-                        )}
-                      </dd>
-                    </div>
-                  </dl>
-                  <div className={styles.photoFrame}>
-                    <img
-                      src={photoSrc || perfilDefault}
-                      alt="Fotografia do funcionário"
-                      onError={(e) => {
-                        e.currentTarget.src = perfilDefault;
-                      }}
-                    />
                   </div>
-                </div>
-              </article>
-            }
-            back={
-              <article
-                className={styles.card}
-                aria-label="Verso da carteirinha"
-              >
-                <div className={styles.backBand}>
-                  <span>Identificação funcional</span>
-                </div>
-                <div className={styles.backContent}>
-                  <dl className={styles.backData}>
-                    <div>
-                      <dt>Matrícula funcional</dt>
-                      <dd>{card.registrationNumber || "Não informada"}</dd>
-                    </div>
-                    <div>
-                      <dt>Admissão</dt>
-                      <dd>{civilDate(card.admissionDate)}</dd>
-                    </div>
-                    <div>
-                      <dt>Validade</dt>
-                      <dd>
-                        {validity(
-                          card.credential.validityKind,
-                          card.credential.validUntil,
-                        )}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>RG:</dt>
-                      <dd>{profile.data?.rg?.trim() || "Não informado"}</dd>
-                    </div>
-                  </dl>
-                  <div className={styles.backDetails}>
-                    <div>
-                      <p className={styles.unit}>{card.institutionName}</p>
-                      <p>
-                        Documento pessoal e intransferível. Apresente a
-                        carteirinha para identificação e utilize o QR Code para
-                        consultar sua validade.
-                      </p>
-                    </div>
-                    <div className={styles.qrColumn}>
-                      <img src={logoFatecPreto} alt="Fatec Itaquera" />
-                      <div className={styles.qrContainer}>
-                        {card.credential.valid && validationUrl ? (
-                          <QRCodeSVG
-                            value={validationUrl}
-                            size={100}
-                            marginSize={4}
-                            title="QR Code da carteirinha"
-                          />
-                        ) : (
-                          <div className={styles.qrBlocked}>
-                            <AlertCircle aria-hidden="true" size={24} />
-                            <span>QR indisponível</span>
-                          </div>
-                        )}
+                  <div
+                    className={
+                      styles.infoColumn +
+                      " " +
+                      (card.displayName.length > 36 || roles.length > 55
+                        ? styles.compact
+                        : "")
+                    }
+                  >
+                    <h2 className={styles.studentName}>
+                      {card.displayName || "Nome não informado"}
+                    </h2>
+                    <p className={styles.courseName} title={roles}>
+                      Função: {roles}
+                    </p>
+                    <div className={styles.dataGrid}>
+                      <div className={styles.dataItem}>
+                        <label>
+                          Matrícula:{" "}
+                          {card.registrationNumber || "Não informada"}
+                        </label>
+                      </div>
+                      <div className={styles.dataItem}>
+                        <label>
+                          VAL:{" "}
+                          {validity(
+                            card.credential.validityKind,
+                            card.credential.validUntil,
+                          )}
+                        </label>
+                      </div>
+                      <div className={styles.dataItem}>
+                        <label>Admissão: {civilDate(card.admissionDate)}</label>
+                      </div>
+                      <div className={styles.dataItem}>
+                        <label>Unidade: {card.institutionName}</label>
                       </div>
                     </div>
+                    <div className={styles.statusBox}>
+                      <span
+                        className={styles.statusPill}
+                        style={{
+                          backgroundColor: card.credential.valid
+                            ? "#2ecc71"
+                            : "#BA1A1A",
+                        }}
+                      >
+                        {card.credential.valid ? "VÁLIDA" : "INVÁLIDA"}
+                      </span>
+                    </div>
                   </div>
                 </div>
-              </article>
+                <div className={styles.frontBlock3}>
+                  <img src={logoCps} alt="CPS" className={styles.footerLogo} />
+                </div>
+              </>
+            }
+            back={
+              <>
+                <div className={styles.backBlock1}>
+                  <div className={styles.backHeader}>
+                    <img
+                      src={logoFatecBranco}
+                      alt="Fatec"
+                      className={styles.logoFatecBack}
+                    />
+                    <img
+                      src={logoCpsBranco}
+                      alt="CPS"
+                      className={styles.logoCpsBack}
+                    />
+                  </div>
+                  <div className={styles.backMainRow}>
+                    <div className={styles.institutionBox}>
+                      <div className={styles.backInfoCard}>
+                        <p className={styles.instSub}>{card.institutionName}</p>
+                        <p className={styles.instSub}>
+                          Matrícula:{" "}
+                          {card.registrationNumber || "Não informada"} ·
+                          Admissão: {civilDate(card.admissionDate)}
+                        </p>
+                        <p className={styles.instSub}>
+                          VAL:{" "}
+                          {validity(
+                            card.credential.validityKind,
+                            card.credential.validUntil,
+                          )}{" "}
+                          · RG: {profile.data?.rg?.trim() || "Não informado"}
+                        </p>
+                      </div>
+                      <div className={styles.instructions}>
+                        <p>
+                          <ArrowRight color="white" size={15} />
+                          Documento pessoal e intransferível
+                        </p>
+                        <p>
+                          <ArrowRight color="white" size={15} />
+                          Validação via QR Code
+                        </p>
+                      </div>
+                    </div>
+                    <div className={styles.qrContainer}>
+                      {card.credential.valid && validationUrl ? (
+                        <QRCodeSVG
+                          value={validationUrl}
+                          size={70}
+                          title="QR Code da carteirinha"
+                        />
+                      ) : (
+                        <div className={styles.qrBlocked}>
+                          <AlertCircle size={30} />
+                          <span>QR indisponível</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+                <div className={styles.backBlock2}>
+                  <p className={styles.backUrl}>https://www.cps.sp.gov.br</p>
+                  <BarcodeDecoration />
+                </div>
+              </>
             }
           />
+        </div>
+        <p className={styles.flipHint}>Toque para virar a carteirinha</p>
+        <div className={styles.dotsRow} aria-hidden="true">
+          <div className={styles.dot + (!back ? " " + styles.dotActive : "")} />
+          <div className={styles.dot + (back ? " " + styles.dotActive : "")} />
         </div>
         {!card.credential.valid && (
           <p role="status" className={styles.availability}>
@@ -213,7 +289,7 @@ export function CardScreen() {
           </p>
         )}
         {profile.data && (
-          <section className="information-panel">
+          <section className={"information-panel " + styles.details}>
             <h2>Funções</h2>
             <ul>
               {profile.data.assignments.map((item) => (

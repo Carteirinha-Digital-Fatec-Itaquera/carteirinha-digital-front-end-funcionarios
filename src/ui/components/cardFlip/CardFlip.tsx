@@ -1,9 +1,31 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import styles from "./style.module.css";
 
-type Props = { front: ReactNode; back: ReactNode };
+type Props = {
+  frontLabel?: string;
+  backLabel?: string;
+  front: ReactNode;
+  back: ReactNode;
+  viewportClassName?: string;
+  innerClassName?: string;
+  frontClassName?: string;
+  backClassName?: string;
+  hideHint?: boolean;
+  onSideChange?: (back: boolean) => void;
+};
 
-export default function CardFlip({ front, back }: Props) {
+export default function CardFlip({
+  front,
+  back,
+  frontLabel,
+  backLabel,
+  viewportClassName = "",
+  innerClassName = "",
+  frontClassName = "",
+  backClassName = "",
+  hideHint = false,
+  onSideChange,
+}: Props) {
   const [showBack, setShowBack] = useState(false);
   const [turning, setTurning] = useState(false);
   const locked = useRef(false);
@@ -27,14 +49,20 @@ export default function CardFlip({ front, back }: Props) {
     locked.current = !reduced;
     setTurning(!reduced);
     setShowBack((previous) => !previous);
+    onSideChange?.(!showBack);
     if (!reduced) timer.current = setTimeout(finish, 800);
   }
 
   return (
     <>
-      <div className={styles.viewport}>
+      <div className={styles.viewport + " " + viewportClassName}>
         <div
-          className={styles.inner + (showBack ? " " + styles.flipped : "")}
+          className={
+            styles.inner +
+            (showBack ? " " + styles.flipped : "") +
+            " " +
+            innerClassName
+          }
           onTransitionEnd={(event) => {
             if (
               event.target === event.currentTarget &&
@@ -43,11 +71,19 @@ export default function CardFlip({ front, back }: Props) {
               finish();
           }}
         >
-          <div className={styles.face} aria-hidden={showBack} inert={showBack}>
+          <div
+            role={frontLabel ? "article" : undefined}
+            aria-label={frontLabel}
+            className={styles.face + " " + frontClassName}
+            aria-hidden={showBack}
+            inert={showBack}
+          >
             {front}
           </div>
           <div
-            className={styles.face + " " + styles.back}
+            role={backLabel ? "article" : undefined}
+            aria-label={backLabel}
+            className={styles.face + " " + styles.back + " " + backClassName}
             aria-hidden={!showBack}
             inert={!showBack}
           >
@@ -63,7 +99,7 @@ export default function CardFlip({ front, back }: Props) {
               : "Frente da carteirinha. Mostrar verso da carteirinha"
           }
           aria-pressed={showBack}
-          aria-describedby={hintId + " " + stateId}
+          aria-describedby={(hideHint ? "" : hintId + " ") + stateId}
           data-turning={turning}
           onClick={flip}
           onKeyDown={(event) => {
@@ -74,9 +110,11 @@ export default function CardFlip({ front, back }: Props) {
           }}
         />
       </div>
-      <p id={hintId} className={styles.hint}>
-        Toque para virar a carteirinha
-      </p>
+      {!hideHint && (
+        <p id={hintId} className={styles.hint}>
+          Toque para virar a carteirinha
+        </p>
+      )}
       <span
         id={stateId}
         className={styles.state}
